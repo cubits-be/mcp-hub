@@ -49,6 +49,12 @@ export type UpstreamConfig = StdioUpstreamConfig | SseUpstreamConfig;
 export interface HubConfig {
   /** Port the hub HTTP server listens on. Default: 3000. */
   port?: number;
+  /**
+   * Built-in (custom) tools to expose, by exact name or `*` wildcard pattern
+   * (e.g. `"health__*"`). Includes `hub__status` / `hub__logs`.
+   * Omit to expose all built-in tools; `[]` exposes none.
+   */
+  builtinTools?: string[];
   upstreams: UpstreamConfig[];
 }
 

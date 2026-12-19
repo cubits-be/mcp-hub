@@ -1,5 +1,6 @@
 # Environment / secrets — never commit these
 .env
+.env.public
 gcp-oauth.keys.json
 
 # Google OAuth credential stores
@@ -23,3 +24,4 @@ core.*
 copilot.sh
 .google-mcp/
 config.json
+config.public.json

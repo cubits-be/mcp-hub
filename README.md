@@ -74,6 +74,13 @@ Configure VS Code / Claude Desktop to connect to `http://localhost:3000/mcp` (St
 
 Values containing `${VAR_NAME}` are substituted from environment variables at startup.
 
+### Top-level options
+
+| Field | Description |
+|---|---|
+| `port` | Port to listen on (default: `3000`) |
+| `builtinTools` | Built-in tools to expose, by exact name or `*` wildcard (e.g. `"health__*"`), including `hub__status` / `hub__logs`. Omit to expose all; `[]` exposes none. Patterns that match nothing are logged as a warning. |
+
 ## Environment variables
 
 | Variable | Description |
@@ -275,7 +282,7 @@ PAPERLESS_API_TOKEN=the_dedicated_users_token
 
 ### Wake-on-LAN
 
-Implemented as a built-in custom tool (`src/tools/wol.ts`). `wol__wake` takes no arguments and sends 3 magic packets (6×`0xFF` + the target MAC ×16) as a UDP broadcast to the single PC configured in the environment — the MAC can't be chosen by the caller. It is fire-and-forget: there is no confirmation that the PC actually booted.
+Implemented as a built-in custom tool (`src/tools/wol.ts`) backed by a small `wol-agent` service (`src/wol-agent.ts`). `wol__wake` takes no arguments and sends 3 magic packets (6×`0xFF` + the target MAC ×16) as a UDP broadcast to the single PC configured in the environment — the MAC can't be chosen by the caller. It is fire-and-forget: there is no confirmation that the PC actually booted.
 
 **1. Set env vars**
 
@@ -286,9 +293,29 @@ WOL_BROADCAST=192.168.1.255     # broadcast address of the target's LAN (see `ip
 WOL_PORT=9
 ```
 
-**2. Hub must be on the LAN**
+**2. wol-agent sends the packets**
 
-UDP broadcasts from a bridged Docker container never reach the physical network, so `docker-compose.yml` runs the hub with `network_mode: host`. In that mode `ports:` is ignored and the hub binds the host port from `"port"` in `config.json` (keep `HUB_PORT` in `.env` equal to it — it's used by the healthcheck). The hub must also be in the same broadcast domain as the target (no VLAN/subnet in between).
+UDP broadcasts from a bridged Docker container never reach the physical network. Rather than giving the whole hub host networking, `docker-compose.yml` runs a separate `wol-agent` service (same image, `node dist/wol-agent.js`) with `network_mode: host`. It exposes `POST /wake` (bearer `WOL_AGENT_TOKEN`) and `GET /health`, listens only on the Docker bridge address (`WOL_AGENT_BIND`, default `172.17.0.1`, port `WOL_AGENT_PORT`, default `50509`), and refuses to start without a token. The hub calls it via `WOL_AGENT_URL`, which `docker-compose.yml` derives from `WOL_AGENT_BIND`.
+
+```env
+WOL_AGENT_TOKEN=...             # openssl rand -hex 32 — shared by hub and wol-agent
+```
+
+**Sharing it with Home Assistant (or other LAN clients):** set `WOL_AGENT_BIND` to the host's LAN IP (e.g. `192.168.1.11`) and call it with the token. Plain HTTP, so the token is visible on the LAN; it can only trigger a wake of the configured PC.
+
+```yaml
+# configuration.yaml
+rest_command:
+  wake_pc:
+    url: http://192.168.1.11:50509/wake
+    method: post
+    headers:
+      Authorization: !secret wol_agent_auth   # secrets.yaml: wol_agent_auth: "Bearer <WOL_AGENT_TOKEN>"
+```
+
+Call it from an automation, script or dashboard button with the `rest_command.wake_pc` action.
+
+The target MAC lives in the agent's environment, so callers can only trigger a wake, never choose what to wake. The agent's host must be in the same broadcast domain as the target (no VLAN/subnet in between). Outside Docker (no `WOL_AGENT_URL`), the hub sends the packets itself.
 
 **3. Target PC setup**
 
@@ -310,6 +337,22 @@ cp env.example .env                  # fill in secrets
 docker compose up -d
 ```
 
-The hub runs with `network_mode: host` (needed for [Wake-on-LAN](#wake-on-lan)), so it listens on the `"port"` from `config.json` directly; `HUB_PORT` in `.env` must match it for the healthcheck. The `docker-compose.yml` mounts `config.json` read-only and persists the npm cache so stdio upstreams (launched via `npx`) don't re-download on every restart.
+The hub runs on a bridge network and publishes `HUB_PORT` (which must match `"port"` in `config.json`). In `.env`, `localhost` means the container itself — point URLs at LAN IPs or `host.docker.internal`. Only the small [`wol-agent`](#wake-on-lan) service uses host networking. The `docker-compose.yml` mounts `config.json` read-only and persists the npm cache so stdio upstreams (launched via `npx`) don't re-download on every restart.
+
+### Internet-facing instance (`hub-public`)
+
+`docker-compose.yml` also defines an opt-in `hub-public` service: a second, independent hub that exposes only a small subset of tools, e.g. for Claude on mobile. It runs on a normal bridge network (no Wake-on-LAN), mounts only its own config, and publishes on `127.0.0.1:${HUB_PUBLIC_PORT:-3001}` so it is reachable from outside only through a reverse proxy / tunnel with TLS.
+
+```bash
+cp config.public.example.json config.public.json   # pick tools via "builtinTools" / upstream allowlists
+touch .env.public                                  # only the secrets those tools need + its own HUB_API_KEY
+docker compose --profile public up -d hub-public
+```
+
+Set `COMPOSE_PROFILES=public` in `.env` to have plain `docker compose up -d` start it too. If the public config exposes Google tools, uncomment the `.google-oauth` mount for the service.
+
+Because it runs on a bridge network, `localhost` in `.env.public` means the container itself: point URLs at `host.docker.internal` or a LAN IP instead (services bound only to `127.0.0.1` on the host are unreachable).
+
+> **Auth:** the hub only supports a static bearer token (`HUB_API_KEY`). Claude's custom connectors (web/mobile) don't appear to support a static bearer header (OAuth or no auth), so plan for an OAuth-capable proxy in front of `hub-public` rather than exposing it unauthenticated. `/health` is always unauthenticated and lists upstream names and errors.
 
 > **Note on stdio upstreams in Docker:** paths in `args` refer to paths *inside* the container. Mount host directories as volumes if needed.

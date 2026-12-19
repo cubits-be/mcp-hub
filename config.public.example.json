@@ -1,0 +1,9 @@
+{
+  "_comment": "Config for the internet-facing hub (docker compose service hub-public). Expose only what you need from outside.",
+  "port": 3000,
+  "builtinTools": [
+    "hub__current_time",
+    "health__*"
+  ],
+  "upstreams": []
+}

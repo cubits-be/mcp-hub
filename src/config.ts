@@ -39,6 +39,7 @@ const UpstreamSchema = z.discriminatedUnion("transport", [
 
 const HubConfigSchema = z.object({
   port: z.number().int().min(1).max(65535).optional(),
+  builtinTools: z.array(z.string().min(1)).optional(),
   upstreams: z.array(UpstreamSchema),
 });
 
@@ -100,4 +101,17 @@ export function loadConfig(configPath: string): HubConfig {
 export function resolvePrefix(upstreamName: string, namePrefix?: string): string {
   if (namePrefix !== undefined) return namePrefix;
   return `${upstreamName}__`;
+}
+
+// ---------------------------------------------------------------------------
+// Helper: match a built-in tool name against a `builtinTools` pattern.
+// `*` matches any run of characters, e.g. "health__*" or "*__list_*".
+// ---------------------------------------------------------------------------
+
+export function matchesToolPattern(name: string, pattern: string): boolean {
+  const regex = pattern
+    .split("*")
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+  return new RegExp(`^${regex}$`).test(name);
 }

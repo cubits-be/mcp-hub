@@ -14,6 +14,7 @@ import {
   ListResourceTemplatesRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { HubConfig } from "./types.js";
+import { matchesToolPattern } from "./config.js";
 import type { UpstreamPool } from "./upstream.js";
 import type { CustomTool } from "./types.js";
 import {
@@ -52,6 +53,15 @@ export function createHubServer(
 ): express.Application {
   const app = express();
   app.use(express.json());
+
+  // -------------------------------------------------------------------------
+  // Built-in tools exposed by this hub instance (filtered by `builtinTools`)
+  // -------------------------------------------------------------------------
+
+  const builtins = selectBuiltinTools(
+    [...customTools, createHubStatusTool(pool), hubLogsTool],
+    config.builtinTools
+  );
 
   // -------------------------------------------------------------------------
   // Optional bearer-token auth middleware
@@ -98,7 +108,7 @@ export function createHubServer(
     res.json({
       status: "ok",
       upstreams,
-      totalTools: pool.tools.length + customTools.length,
+      totalTools: pool.tools.length + builtins.length,
     });
   });
 
@@ -131,7 +141,7 @@ export function createHubServer(
           if (sid) streamableSessions.delete(sid);
           logger.info({ event: "client_disconnected", clientIp: ip, transport: "streamable-http", sessionId: sid }, `client_disconnected (streamable-http) ← ${ip}`);
         };
-        const mcpServer = buildMcpServer(pool, [...customTools, createHubStatusTool(pool), hubLogsTool], ip, "streamable-http");
+        const mcpServer = buildMcpServer(pool, builtins, ip, "streamable-http");
         await mcpServer.connect(transport);
       } else {
         res.status(404).json({ jsonrpc: "2.0", error: { code: -32000, message: "Session not found" }, id: null });
@@ -173,7 +183,7 @@ export function createHubServer(
     const ip = clientIp(req);
     logger.info({ event: "client_connected", clientIp: ip, transport: "sse", userAgent: req.headers["user-agent"] }, `client_connected  ← ${ip}`);
 
-    const mcpServer = buildMcpServer(pool, [...customTools, createHubStatusTool(pool), hubLogsTool], ip, "sse");
+    const mcpServer = buildMcpServer(pool, builtins, ip, "sse");
     const transport = new SSEServerTransport("/message", res);
     sessions.set(transport.sessionId, transport);
 
@@ -189,6 +199,27 @@ export function createHubServer(
   });
 
   return app;
+}
+
+// ---------------------------------------------------------------------------
+// Apply the `builtinTools` allowlist (undefined = expose everything)
+// ---------------------------------------------------------------------------
+
+function selectBuiltinTools(tools: CustomTool[], patterns: string[] | undefined): CustomTool[] {
+  if (patterns === undefined) return tools;
+
+  for (const pattern of patterns) {
+    if (!tools.some((t) => matchesToolPattern(t.definition.name, pattern))) {
+      logger.warn({ event: "builtin_pattern_unmatched", pattern }, `builtinTools pattern "${pattern}" matches no built-in tool`);
+    }
+  }
+
+  const selected = tools.filter((t) => patterns.some((p) => matchesToolPattern(t.definition.name, p)));
+  logger.info(
+    { event: "builtin_tools_selected", tools: selected.map((t) => t.definition.name) },
+    `Exposing ${selected.length}/${tools.length} built-in tools`
+  );
+  return selected;
 }
 
 // ---------------------------------------------------------------------------
