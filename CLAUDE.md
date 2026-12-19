@@ -30,7 +30,7 @@ This project runs inside a Docker container. `npm`, `npx`, and `node` are not av
    - `GET /sse` + `POST /message` — legacy SSE transport
    - Each inbound connection gets its own `Server` instance (built by `buildMcpServer`) wired to the current pool state.
 4. **`src/config.ts`** — reads `config.json`, validates with Zod, substitutes `${ENV_VAR}` references, filters disabled upstreams. `resolvePrefix()` derives the tool-name prefix (`<name>__` by default, configurable via `namePrefix`).
-5. **`src/tools/`** — custom tools implemented directly in TypeScript (not proxied from an upstream). Exported from `index.ts` as `customTools: CustomTool[]`. Built-in tool groups: `google-calendar`, `google-gmail`, `google-sheets`, `health` (InfluxDB), `portracker`, `hub-status`, `hub-logs`. The `hub-status` and `hub-logs` tools are injected at connection time in `server.ts`, not exported from `index.ts`.
+5. **`src/tools/`** — custom tools implemented directly in TypeScript (not proxied from an upstream). Exported from `index.ts` as `customTools: CustomTool[]`. Built-in tool groups: `google-calendar`, `google-gmail`, `google-sheets`, `health` (InfluxDB), `mopidy` (music playback, JSON-RPC), `portracker`, `hub-status`, `hub-logs`. The `hub-status` and `hub-logs` tools are injected at connection time in `server.ts`, not exported from `index.ts`.
 
 ### Namespacing
 

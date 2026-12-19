@@ -109,6 +109,7 @@ The hub includes built-in tools implemented directly in TypeScript:
 | `gsheets__` | Read/write spreadsheet values, append rows, clear ranges |
 | `hub__` | Hub status, upstream health, log viewer |
 | `health__` | Heart rate, steps, sleep metrics (via InfluxDB) |
+| `mopidy__` | Play songs, artists, albums and playlists on Mopidy; now playing, pause/skip/volume (`MOPIDY_URL`) |
 | `portracker__` | Open ports, services, and tracked servers (via portracker) |
 | `registry__` | List images and tags in the private Docker registry (v2 API) |
 | `paperless__` | Browse/search Paperless-ngx documents (metadata only) and fetch a single document's full content by id |
