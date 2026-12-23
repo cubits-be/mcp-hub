@@ -116,6 +116,7 @@ The hub includes built-in tools implemented directly in TypeScript:
 | `gsheets__` | Read/write spreadsheet values, append rows, clear ranges |
 | `hub__` | Hub status, upstream health, log viewer |
 | `health__` | Heart rate, steps, sleep metrics (via InfluxDB) |
+| `imap__` | Read any IMAP mailbox (folders, filtered message list, full message) and save drafts — never sends; see [IMAP mailbox](#imap-mailbox) |
 | `mopidy__` | Play songs, artists, albums and playlists on Mopidy; now playing, pause/skip/volume (`MOPIDY_URL`) |
 | `portracker__` | Open ports, services, and tracked servers (via portracker) |
 | `registry__` | List images and tags in the private Docker registry (v2 API) |
@@ -277,6 +278,29 @@ PAPERLESS_API_TOKEN=the_dedicated_users_token
 > **Note:** `view_document` permission doesn't guarantee visibility into every document. Paperless-ngx documents can be owner-restricted per-object (**Settings → Permissions** on a document). If some documents are missing from search/list results, check whether they're scoped to a different owner.
 >
 > The same applies to tags, correspondents, and document types — they have their own owners. If results show `#id` instead of names (e.g. `tags=[#7, #2]`), those objects are owned by another user and not shared with the read-only one. Fix it under **Manage → Tags / Correspondents / Document Types**: select all → **Permissions** → grant the read-only user **View** (or clear the owner). Names are cached for 5 minutes, but an id missing from the cache triggers an early reload (at most every 30 seconds), so newly created or shared objects show up almost immediately.
+
+---
+
+### IMAP mailbox
+
+Implemented as built-in custom tools (`src/tools/imap.ts`) on top of [`imapflow`](https://imapflow.com/) and `mailparser`, for any mailbox reachable over IMAP (e.g. a hosting provider's mail server).
+
+- `imap__list_folders` — folders with total/unread counts
+- `imap__list_messages` — newest first, UID/sender/subject/date/flags only; optional filters `unreadOnly`, `from`, `to`, `subject`, `text`, `since`, `before`
+- `imap__get_message` — one message by UID: headers, body (HTML converted to text, truncated at `maxChars`) and attachment list (no attachment content)
+- `imap__create_draft` — stores a draft in the Drafts folder with IMAP `APPEND`; with `replyToUid` it adds `In-Reply-To`/`References` and defaults To/Subject from the original
+
+Folders are opened read-only (`EXAMINE`), so reading never marks mail as read, and there are no tools to move, flag or delete. The module contains no SMTP client, so mail can never be sent from the hub — drafts are reviewed and sent from the mail client. Each call opens its own connection and logs out afterwards.
+
+```env
+IMAP_HOST=mail.example.com
+IMAP_PORT=993
+IMAP_SECURE=true
+IMAP_USER=you@example.com
+IMAP_PASS=app_password
+# IMAP_FROM="Your Name <you@example.com>"
+# IMAP_DRAFTS_FOLDER=Drafts
+```
 
 ---
 
