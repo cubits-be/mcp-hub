@@ -335,8 +335,8 @@ Implemented as a built-in custom tool (`src/tools/wol.ts`) backed by a small `wo
 **1. Set env vars**
 
 ```env
-WOL_MAC=34:5A:60:73:A0:39
-WOL_NAME=titan                  # label used in the tool description/output
+WOL_MAC=AA:BB:CC:DD:EE:FF
+WOL_NAME=my-pc                  # label used in the tool description/output
 WOL_BROADCAST=192.168.1.255     # broadcast address of the target's LAN (see `ip -br addr`)
 WOL_PORT=9
 ```
