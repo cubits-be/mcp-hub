@@ -117,6 +117,7 @@ The hub includes built-in tools implemented directly in TypeScript:
 | `hub__` | Hub status, upstream health, log viewer |
 | `health__` | Heart rate, steps, sleep metrics (via InfluxDB) |
 | `imap__` | Read any IMAP mailbox (folders, filtered message list, full message) and save drafts — never sends; see [IMAP mailbox](#imap-mailbox) |
+| `invoices__` | Search accounts and invoices of the invoicing platform, create and change draft invoices — never sends; see [Invoices](#invoices) |
 | `mopidy__` | Play songs, artists, albums and playlists on Mopidy; now playing, pause/skip/volume (`MOPIDY_URL`) |
 | `portracker__` | Open ports, services, and tracked servers (via portracker) |
 | `registry__` | List images and tags in the private Docker registry (v2 API) |
@@ -301,6 +302,29 @@ IMAP_PASS=app_password
 # IMAP_FROM="Your Name <you@example.com>"
 # IMAP_DRAFTS_FOLDER=Drafts
 ```
+
+---
+
+### Invoices
+
+Implemented as built-in custom tools (`src/tools/invoices.ts`) on top of the invoicing platform's partner API (`/partner/v1`, header `X-Api-Key`).
+
+- `invoices__find_accounts` — accounts by name, alias or tag; gives the id a new invoice needs
+- `invoices__list` — newest first, without lines; optional filters `query`, `state`, `account_id`
+- `invoices__get` — one invoice with its lines and totals
+- `invoices__create_draft` — creates a draft; the document template defaults to that of the account's latest invoice
+- `invoices__update_draft` — changes a draft that was created through this hub
+
+The API only creates drafts and only changes drafts made by the same partner, so an invoice can't be sent, and invoices made in the platform itself can't be changed. Checking and sending happens in the platform.
+
+Create a key in the platform under **Instellingen → Configuratie → API-sleutels** with only the scopes `accounts:read`, `invoices:read` and `invoices:write` (leave out `invoices:write` for a read-only hub).
+
+```env
+INVOICES_URL=http://your-invoicing-server:3000   # API server, without /partner/v1
+INVOICES_API_KEY=the_key
+```
+
+These tools show financial data: keep them out of `builtinTools` in `config.public.json`.
 
 ---
 

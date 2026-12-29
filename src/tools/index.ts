@@ -4,6 +4,7 @@ import { googleGmailTools } from "./google-gmail.js";
 import { googleSheetsTools } from "./google-sheets.js";
 import { healthTools } from "./health.js";
 import { imapTools } from "./imap.js";
+import { invoicesTools } from "./invoices.js";
 import { mopidyTools } from "./mopidy.js";
 import { paperlessTools } from "./paperless.js";
 import { portrackerTools } from "./portracker.js";
@@ -33,6 +34,7 @@ export const customTools: CustomTool[] = [
   ...googleSheetsTools,
   ...healthTools,
   ...imapTools,
+  ...invoicesTools,
   ...mopidyTools,
   ...paperlessTools,
   ...portrackerTools,
